@@ -1,0 +1,14 @@
+# Python packages for building the website and the PDF.
+# Used by .github/workflows/build.yml; also fine for a local setup:
+#     pip install -r requirements.txt
+# (pandoc and a PDF engine such as MiKTeX are installed separately; see pdf/README.md.)
+
+# Pinned to the versions the site was deployed and tested with, so the output does not
+# change by surprise when new releases come out.
+mkdocs==1.6.1
+mkdocs-print-site-plugin==2.9
+pymdown-extensions==12.3
+
+# Used by pdf/build_pdf.py (settings file, and shrinking heavy images).
+PyYAML>=6.0
+Pillow>=10.0

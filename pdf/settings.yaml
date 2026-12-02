@@ -1,0 +1,45 @@
+# Settings for the PDF build (pdf/build_pdf.py).
+#
+# Every line below shows the built-in default. Change a value and run the build again.
+# Delete a line (or the whole file) to go back to the default.
+# Command-line options (see pdf/README.md) override this file.
+
+# --- Document -------------------------------------------------------------------------
+title: null             # null = use site_name from mkdocs.yml
+output: F4F4-handbook.pdf   # file name; relative paths are relative to the pdf/ folder
+authors: auto           # auto = read the "Manual Written By:" line on the Credits page
+                        # none = no authors; or write them here, e.g. "A. Name, B. Name"
+
+# --- Cover page -----------------------------------------------------------------------
+cover:
+  image: auto           # auto = first picture of src/index.md (it is then removed from
+                        #        the "About this Handbook" page)
+                        # none = no picture
+                        # or a path inside src/, e.g. Cockpit/img/left-side.jpg
+  show_revision: true   # show the git revision on the cover (false = only the build date)
+
+# --- Page layout ----------------------------------------------------------------------
+engine: auto            # auto | xelatex | lualatex | typst  (typst is experimental)
+paper: a4               # a4 | letter
+font_size: 11pt         # e.g. 10pt, 11pt, 12pt
+margin: 2.2cm           # page margins (LaTeX engines), e.g. 2cm, 25mm, 1in
+double_sided: false     # true = for printing on both sides (chapters then start on
+                        #        right-hand pages)
+numbered_headings: true # 1, 1.1, 1.1.1 ... in front of headings
+toc_depth: 2            # contents page depth: 1 = chapters, 2 = + pages, 3 = + sections
+
+# --- Tables ---------------------------------------------------------------------------
+tables:
+  keep_together_max_rows: 30   # tables up to this many rows are never split across pages
+                               # (0 = allow all tables to split)
+
+# --- Images ---------------------------------------------------------------------------
+# Needs Pillow (pip install pillow). Your original files are never changed.
+images:
+  optimize: true        # shrink heavy images for the PDF
+  heavy_threshold_kb: 600   # only images bigger than this are touched
+  max_width_px: 2000    # heavy images wider than this are scaled down
+  jpeg_quality: 85      # quality used when a heavy PNG photo is converted to JPEG
+
+# --- Checks ---------------------------------------------------------------------------
+strict: false           # true = stop (no PDF) on any warning, like --strict

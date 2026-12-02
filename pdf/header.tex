@@ -2,6 +2,8 @@
 \usepackage{etoolbox}
 \usepackage{fancyhdr}
 \usepackage{float}
+\usepackage{needspace}
+\usepackage{graphicx}
 
 % Sans-serif body text (Latin Modern Sans ships with every TeX distribution,
 % so the result is the same on Windows, macOS and Linux).
@@ -26,3 +28,28 @@
   \fancyfoot[C]{\thepage}%
   \renewcommand{\headrulewidth}{0pt}%
 }
+
+% Cover page. build_pdf.py defines \hbcover (picture file, optional) and
+% \hbrevision (source revision and build date) before this file is read.
+\providecommand{\hbcover}{}
+\providecommand{\hbrevision}{}
+\makeatletter
+\renewcommand{\maketitle}{%
+  \begin{titlepage}
+    \thispagestyle{empty}
+    \centering
+    \vspace*{1cm}
+    {\Huge\bfseries \@title\par}
+    \vspace{1cm}
+    \ifx\hbcover\@empty\else
+      \includegraphics[width=\linewidth,height=0.42\textheight,keepaspectratio]{\hbcover}\par
+      \vspace{1.2cm}
+    \fi
+    \rule{0.5\linewidth}{0.4pt}\par
+    \vspace{0.6cm}
+    {\large \@author\par}
+    \vfill
+    {\small \hbrevision\par}
+  \end{titlepage}%
+}
+\makeatother

@@ -1,0 +1,92 @@
+# Builds the website and the PDF.
+#   - every push to main and every pull request: checks that the site and the PDF build
+#     without warnings, and keeps the PDF as a downloadable "artifact" of the run
+#   - push to main: also publishes the website and the PDF (/F4F4-handbook.pdf) to the
+#     gh-pages branch, which is what GitHub Pages serves (same as `mkdocs gh-deploy`)
+#   - tag starting with "v" (for example v1.0): also attaches the PDF to a GitHub release
+name: Build site and PDF
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:      # lets you run it by hand from the Actions tab
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write     # push to gh-pages and create releases (read-only for forked PRs)
+    env:
+      PANDOC_VERSION: "3.9"   # the version this workflow was tested with
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history: needed to keep the history of the gh-pages branch
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Install pandoc and TeX
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            texlive-xetex texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+            texlive-fonts-recommended texlive-plain-generic lmodern
+          curl -fsSL -o "$RUNNER_TEMP/pandoc.deb" \
+            "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
+          sudo apt-get install -y "$RUNNER_TEMP/pandoc.deb"
+          pandoc --version | head -1
+          xelatex --version | head -1
+
+      - name: Check that the website builds
+        run: mkdocs build --strict
+
+      - name: Build the PDF
+        # --strict: any warning (missing page, broken link, missing image...) fails the run.
+        # Remove it if you would rather publish despite warnings.
+        run: python pdf/build_pdf.py --strict --output dist/F4F4-handbook.pdf
+
+      - name: Keep the PDF as a downloadable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: F4F4-handbook-pdf
+          path: dist/F4F4-handbook.pdf
+          if-no-files-found: error
+
+      - name: Publish the website and the PDF
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Files in src/ that are not Markdown are copied into the website as they are.
+          # This copy exists only inside this run; nothing is committed to main.
+          cp dist/F4F4-handbook.pdf src/F4F4-handbook.pdf
+          mkdocs gh-deploy --force
+
+      - name: Attach the PDF to a release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          cp dist/F4F4-handbook.pdf "dist/F4F4-handbook-${TAG}.pdf"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "dist/F4F4-handbook-${TAG}.pdf" --clobber
+          else
+            gh release create "$TAG" "dist/F4F4-handbook-${TAG}.pdf" \
+              --title "F4F-4 Wildcat Pilot's Handbook ${TAG}" --generate-notes
+          fi

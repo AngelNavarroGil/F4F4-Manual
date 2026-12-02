@@ -1,0 +1,15 @@
+# Keep line endings consistent whatever editor or Git settings each contributor uses.
+# Text files are stored with LF in the repository and checked out with LF everywhere.
+* text=auto eol=lf
+
+# Binary files: never convert.
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.pdf  binary
+*.woff binary
+*.woff2 binary
+*.ttf  binary
+*.eot  binary

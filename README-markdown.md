@@ -18,7 +18,9 @@ For installing and running the tools see [README.md](README.md) (website) and
 | `mkdocs.yml` | Site title, page order (`nav:`), theme, enabled Markdown extensions | Yes, when adding or moving pages |
 | `custom_theme/` | Small CSS tweaks for the website | Rarely |
 | `site/` | Generated website (git-ignored) | **No**, rebuilt by `mkdocs build` |
-| `pdf/` | Script that builds the PDF from `src/` | Rarely |
+| `pdf/` | Script and settings that build the PDF from `src/` | Rarely (`pdf/settings.yaml` for options) |
+| `.github/workflows/` | Makes GitHub build and publish the site and the PDF | Rarely |
+| `requirements.txt` | Python packages (pinned versions) for the site and the PDF | Rarely |
 
 The website and the PDF are both built from the same Markdown files and the same `nav:`
 order, so you only write the content once.
@@ -46,7 +48,8 @@ Images live in an `img/` folder next to the pages that use them.
 2. Start it with a single `# Page Title` line (see "Page structure" below).
 3. Add it to `nav:` in `mkdocs.yml`, at the position where it should appear. Both the
    website menu and the PDF follow this order. A page that is not in `nav:` is **left out of
-   the PDF** (and is only reachable by direct link on the website).
+   the PDF** (and is only reachable by direct link on the website). The PDF build prints a warning for such
+   a page.
 4. Add it to the **Contents** list in `src/index.md`. That list is written by hand and is
    not generated, so it must be kept in sync manually. (The PDF ignores that list and builds
    its own table of contents.)
@@ -60,6 +63,15 @@ file name.
     mkdocs serve --livereload      # live preview in the browser, updates as you save
     mkdocs build                   # builds the website into site/
     python pdf/build_pdf.py        # builds pdf/F4F4-handbook.pdf
+    python pdf/build_pdf.py --strict   # same, but stops if there is any warning
+
+## Publishing
+
+When you push your changes to `main`, GitHub checks that the site and the PDF build without
+warnings and, if so, publishes the website and the PDF (at `/F4F4-handbook.pdf`). If a page has
+a problem (a broken link, a page missing from `nav:`...), the run fails and nothing is published,
+so run `python pdf/build_pdf.py --strict` on your computer first to see the same messages.
+Details are in `pdf/README.md`.
 
 ## Page structure
 
@@ -70,6 +82,16 @@ file name.
 - In the PDF, each `nav:` group becomes a numbered chapter, each page a numbered section, and
   your `##` headings become sub-sections. If the first page of a group has the same title as the
   group (as `Procedures/overview.md` does), the PDF merges them into one chapter heading.
+
+## Front page, cover and authors
+
+- The first picture in `src/index.md` becomes the **cover picture** of the PDF, and the text under
+  `## Disclaimer` appears as "About this Handbook". The page title and the hand-written contents
+  list in `index.md` are not used in the PDF.
+- The **authors** on the cover come from the line starting with `**Manual Written By:**` on the
+  Credits page. Keep that line in the same format.
+- The cover also shows the git revision the PDF was built from, with "(uncommitted changes)" when
+  `src/` or `mkdocs.yml` differ from the last commit, and the build date.
 
 ## Conventions used so far
 
@@ -90,6 +112,8 @@ heading.
     |---|:---:|:---:|
     | Sea Level | 228 | 224 |
 
+In the PDF, tables of up to 30 rows are kept on one page instead of being split.
+
 **Nested lists** are indented by four spaces.
 
 **Links between pages** are relative paths to the `.md` file, optionally with a heading anchor:
@@ -97,8 +121,7 @@ heading.
     [Engine Controls](./engine-controls.md#propeller)
 
 An anchor is the heading text in lowercase with spaces turned into hyphens (`## Fuel Tanks` is
-`#fuel-tanks`). Check that the heading really exists: a link to a missing heading is not reported,
-it just does not go anywhere (in the PDF as well).
+`#fuel-tanks`). The PDF build warns about links to pages or headings that do not exist.
 
 ## Images
 
@@ -107,12 +130,13 @@ it just does not go anywhere (in the PDF as well).
       ![Left side controls](./img/left-side.jpg){ .wide }
 
 - The **alt text** (inside the square brackets) is used as the figure caption in the PDF, so write
-  it as a short caption, e.g. `Left side controls`.
+  it as a short caption, e.g. `Left side controls` (the first letter is capitalised automatically).
 - `{ .wide }` raises the maximum display width on the website (for photos with small labels). The
   PDF ignores it and fits the image to the page width.
 - Prefer JPEG for photos and PNG for charts and diagrams. About 2000 px wide is plenty for the
-  screen and for print. Very large files slow down the site and make the PDF big (the front-page
-  picture `F4Fb.png` is currently about 8 MB, which is most of the PDF's size).
+  screen and for print. Very large files slow down the website. The PDF build shrinks images above
+  about 600 KB on its own (this needs Pillow, see `pdf/README.md`), but the website serves the
+  original file, and the front-page picture `F4Fb.png` is currently about 8 MB.
 
 ## What works on the website and in the PDF
 
@@ -135,8 +159,9 @@ in the PDF.
 ## Writing tips specific to this toolchain
 
 - Leave a **blank line before a list**; otherwise it may be read as part of the previous paragraph.
-- In the PDF, straight double quotes become curly quotes. A measurement such as `46.5"` currently
-  appears as `46.5”` in the PDF. Be aware of it when typing inches.
+- Type inches as a plain straight quote straight after the number (`46.5"`). The PDF build turns
+  it into a proper inch mark (″). Any other straight double quote in the PDF becomes a curly
+  quote, as in normal typesetting.
 - Pages are read as UTF-8, so characters such as `°`, `×` and accented names are fine.
 - Do not edit anything in `site/` or the generated PDF by hand; both are overwritten on the next
   build.
