@@ -16,6 +16,9 @@ cover:
                         #        the "About this Handbook" page)
                         # none = no picture
                         # or a path inside src/, e.g. Cockpit/img/left-side.jpg
+  style: banner         # banner = picture across the top, title underneath
+                        # full_page = the picture fills the whole cover (it should carry
+                        #             its own title, like a printed manual cover)
   show_revision: true   # show the git revision on the cover (false = only the build date)
 
 # --- Page layout ----------------------------------------------------------------------
@@ -25,6 +28,15 @@ font_size: 11pt         # e.g. 10pt, 11pt, 12pt
 margin: 2.2cm           # page margins (LaTeX engines), e.g. 2cm, 25mm, 1in
 double_sided: false     # true = for printing on both sides (chapters then start on
                         #        right-hand pages)
+chapter_page_break: auto # auto = chapters follow each other on screen/single-sided and start
+                        #        on a new right-hand page when double_sided is true
+                        # true = every chapter starts on a new page, false = never
+fonts:
+  body: auto                  # auto = TeX Gyre Pagella (serif) if this TeX installation has it,
+                              #        otherwise Latin Modern; or a font name; or "default"
+  headings: auto              # auto = TeX Gyre Heros (sans-serif), same rule
+                              # (MiKTeX: install the tex-gyre package to get the nicer fonts)
+accent_color: 1F3A5F    # headings, rules and table headers (six hex digits, no #)
 numbered_headings: true # 1, 1.1, 1.1.1 ... in front of headings
 toc_depth: 2            # contents page depth: 1 = chapters, 2 = + pages, 3 = + sections
 
@@ -32,10 +44,14 @@ toc_depth: 2            # contents page depth: 1 = chapters, 2 = + pages, 3 = + 
 tables:
   keep_together_max_rows: 30   # tables up to this many rows are never split across pages
                                # (0 = allow all tables to split)
+  style: shaded                # shaded = bold shaded header row and light row stripes
+                               # plain = as pandoc makes them
 
 # --- Images ---------------------------------------------------------------------------
 # Needs Pillow (pip install pillow). Your original files are never changed.
 images:
+  chart_width: 80       # percent of the text width for charts and other pictures; pictures marked
+                        # { .wide } in the Markdown (the cockpit photos) always use the full width
   optimize: true        # shrink heavy images for the PDF
   heavy_threshold_kb: 600   # only images bigger than this are touched
   max_width_px: 2000    # heavy images wider than this are scaled down

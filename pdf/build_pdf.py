@@ -53,16 +53,19 @@ DEFAULTS = {
     "title": None,
     "output": "F4F4-handbook.pdf",
     "authors": "auto",
-    "cover": {"image": "auto", "show_revision": True},
+    "cover": {"image": "auto", "style": "banner", "show_revision": True},
     "engine": "auto",
     "paper": "a4",
     "font_size": "11pt",
     "margin": "2.2cm",
     "double_sided": False,
+    "chapter_page_break": "auto",
+    "fonts": {"body": "auto", "headings": "auto"},
+    "accent_color": "1F3A5F",
     "numbered_headings": True,
     "toc_depth": 2,
-    "tables": {"keep_together_max_rows": 30},
-    "images": {"optimize": True, "heavy_threshold_kb": 600, "max_width_px": 2000, "jpeg_quality": 85},
+    "tables": {"keep_together_max_rows": 30, "style": "shaded"},
+    "images": {"chart_width": 70, "optimize": True, "heavy_threshold_kb": 600, "max_width_px": 2000, "jpeg_quality": 85},
     "strict": False,
 }
 SIZE_RE = re.compile(r"^\d+(\.\d+)?(pt|cm|mm|in)$")
@@ -111,11 +114,27 @@ def validate_settings(s, warnings):
         check_bool(s, key, key)
     check_int(s, "toc_depth", "toc_depth", 1, 4)
     check_int(s["tables"], "keep_together_max_rows", "tables.keep_together_max_rows", 0, 1000)
+    check_int(s["images"], "chart_width", "images.chart_width", 20, 100)
     check_bool(s["images"], "optimize", "images.optimize")
     check_int(s["images"], "heavy_threshold_kb", "images.heavy_threshold_kb", 1, 100000)
     check_int(s["images"], "max_width_px", "images.max_width_px", 200, 20000)
     check_int(s["images"], "jpeg_quality", "images.jpeg_quality", 1, 100)
     check_bool(s["cover"], "show_revision", "cover.show_revision")
+    if str(s["cover"]["style"]).lower() not in ("banner", "full_page"):
+        bad("cover.style", s["cover"]["style"], "banner or full_page", s["cover"], "style")
+    s["cover"]["style"] = str(s["cover"]["style"]).lower()
+    if str(s["tables"]["style"]).lower() not in ("shaded", "plain"):
+        bad("tables.style", s["tables"]["style"], "shaded or plain", s["tables"], "style")
+    s["tables"]["style"] = str(s["tables"]["style"]).lower()
+    if str(s["chapter_page_break"]).lower() not in ("auto", "true", "false"):
+        bad("chapter_page_break", s["chapter_page_break"], "auto, true or false", s, "chapter_page_break")
+    s["chapter_page_break"] = str(s["chapter_page_break"]).lower()
+    if not re.match(r"^[0-9A-Fa-f]{6}$", str(s["accent_color"])):
+        bad("accent_color", s["accent_color"], "six hex digits such as 1F3A5F", s, "accent_color")
+    s["accent_color"] = str(s["accent_color"]).upper()
+    for key in ("body", "headings"):
+        if not isinstance(s["fonts"][key], str) or not s["fonts"][key].strip():
+            bad("fonts." + key, s["fonts"][key], 'a font name, or "default"', s["fonts"], key)
     for key, name, container in (("output", "output", s), ("authors", "authors", s), ("image", "cover.image", s["cover"])):
         if not isinstance(container[key], str) or not container[key].strip():
             warnings.append("settings.yaml: '%s' must be text; using the default" % name)
@@ -123,6 +142,45 @@ def validate_settings(s, warnings):
     if s["title"] is not None and not isinstance(s["title"], str):
         warnings.append("settings.yaml: 'title' must be text or null; using the site name")
         s["title"] = None
+
+
+# "auto" fonts: the nicer TeX Gyre fonts when this TeX installation has them, otherwise the
+# Latin Modern fonts that every installation has (so the build never stops on a missing font).
+AUTO_FONTS = {"body": ("TeX Gyre Pagella", "texgyrepagella-regular.otf"),
+              "headings": ("TeX Gyre Heros", "texgyreheros-regular.otf")}
+
+
+def tex_file_installed(filename):
+    exe = shutil.which("kpsewhich")
+    if not exe:
+        return False
+    try:
+        result = subprocess.run([exe, filename], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return bool(result.stdout.strip())
+
+
+def resolve_fonts(settings):
+    """Returns {"body": name or None, "headings": name or None}; None = Latin Modern."""
+    chosen, missing = {}, []
+    for key, (name, filename) in AUTO_FONTS.items():
+        value = settings["fonts"][key].strip()
+        if value.lower() == "auto":
+            if tex_file_installed(filename):
+                chosen[key] = name
+            else:
+                chosen[key] = None
+                missing.append(name)
+        elif value.lower() == "default":
+            chosen[key] = None
+        else:
+            chosen[key] = value
+    if missing:
+        say("NOTE: Font(s) not found in this TeX installation: %s. Using Latin Modern instead. "
+                     "For the intended look install them (MiKTeX: run 'mpm --install=tex-gyre' or use "
+                     "the MiKTeX Console > Packages > tex-gyre) and build again." % ", ".join(missing))
+    return chosen
 
 
 def say(message, stream=None):
@@ -323,12 +381,18 @@ class Builder:
             return "[%s](#%s)" % (m.group(1), self.page_ids[target])
 
         def image(m):
-            alt, src = m.group(1), m.group(2)
+            alt, src, attrs = m.group(1), m.group(2), m.group(3) or ""
             if not re.match(r"^(https?:|/)", src):
                 src = self.prepare_image(self.resolve(current, src))
             if alt:
                 alt = alt[:1].upper() + alt[1:]  # the alt text becomes the figure caption
-            return "![%s](%s)" % (alt, src)
+            # Pictures marked .wide (the cockpit photos) use the full text width. All others
+            # (charts, ...) are shown at images.chart_width percent, unless a width is given.
+            if ".wide" not in attrs and "width" not in attrs:
+                attrs = "{width=%d%%}" % self.cfg["images"]["chart_width"]
+            elif ".wide" in attrs and "width" not in attrs:
+                attrs = ""
+            return "![%s](%s)%s" % (alt, src, attrs)
 
         return IMAGE_RE.sub(image, LINK_RE.sub(link, line))
 
@@ -563,6 +627,11 @@ def main():
         if engine != "typst":
             info = "Revision %s, built %s" % (revision, built) if revision else "Built %s" % built
             vars_lines = ["\\gdef\\hbrevision{%s}" % latex_escape(info)]
+            vars_lines.append("\\gdef\\hbaccent{%s}" % S["accent_color"])
+            vars_lines.append("\\gdef\\hbcoverstyle{%s}" % S["cover"]["style"].replace("_", ""))
+            flow = {"true": False, "false": True, "auto": not S["double_sided"]}[S["chapter_page_break"]]
+            mode = "flow" if flow else ("double" if S["double_sided"] else "page")
+            vars_lines.append("\\gdef\\hbchaptermode{%s}" % mode)
             if builder.cover_image:
                 # absolute path (forward slashes, quoted) so LaTeX finds it whatever the pandoc version
                 vars_lines.append('\\gdef\\hbcover{"%s"}' % (work / builder.cover_image).as_posix())
@@ -573,6 +642,7 @@ def main():
                 "--top-level-division=chapter",
                 "-V", "documentclass=book",
             ] + sides + [
+                "-V", "classoption=table",
                 "-V", "geometry:margin=" + S["margin"],
                 "-V", "colorlinks=true",
                 "-V", "linkcolor=black",
@@ -581,6 +651,12 @@ def main():
                 "-H", str(work / "vars.tex"),
                 "-H", str(HERE / "header.tex"),
             ]
+            fonts = resolve_fonts(S)
+            for key, var in (("body", "mainfont"), ("headings", "sansfont")):
+                if fonts[key]:
+                    cmd += ["-V", "%s=%s" % (var, fonts[key])]
+            if S["tables"]["style"] == "shaded":
+                cmd += ["--lua-filter", str(HERE / "tables.lua")]
         say("Engine: %s | source pages: %d | writing %s" % (engine, len(builder.pages), output))
         if builder.image_bytes[0]:
             say("Images: %.1f MB -> %.1f MB" % (builder.image_bytes[0] / 1048576.0,
