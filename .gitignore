@@ -1,1 +1,5 @@
+# Everything the build creates (websites and PDFs); rebuilt by build.bat, never committed
+output/
+
+# Old location of the built website, from before the manuals/ layout; safe to delete
 site/

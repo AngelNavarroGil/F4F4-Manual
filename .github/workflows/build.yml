@@ -1,9 +1,9 @@
-# Builds the website and the PDF.
-#   - every push to main and every pull request: checks that the site and the PDF build
-#     without warnings, and keeps the PDF as a downloadable "artifact" of the run
-#   - push to main: also publishes the website and the PDF (/F4F4-handbook.pdf) to the
-#     gh-pages branch, which is what GitHub Pages serves (same as `mkdocs gh-deploy`)
-#   - tag starting with "v" (for example v1.0): also attaches the PDF to a GitHub release
+# Builds the website and the PDF of every manual (each folder in manuals/ with a mkdocs.yml).
+#   - every push to main and every pull request: checks that every site and PDF builds
+#     without warnings, and keeps the PDFs as a downloadable "artifact" of the run
+#   - push to main: also publishes everything to the gh-pages branch, which is what GitHub
+#     Pages serves: a landing page at the root, each manual at /<AIRCRAFT>/ with its PDF
+#   - tag starting with "v" (for example v1.0): also attaches the PDFs to a GitHub release
 name: Build site and PDF
 
 on:
@@ -52,41 +52,53 @@ jobs:
           pandoc --version | head -1
           xelatex --version | head -1
 
-      - name: Check that the website builds
-        run: mkdocs build --strict
-
-      - name: Build the PDF
+      - name: Build every manual (website + PDF)
         # --strict: any warning (missing page, broken link, missing image...) fails the run.
-        # Remove it if you would rather publish despite warnings.
-        run: python pdf/build_pdf.py --strict --output dist/F4F4-handbook.pdf
+        # Remove it from both lines if you would rather publish despite warnings.
+        run: |
+          set -e
+          for config in manuals/*/mkdocs.yml; do
+            manual="$(basename "$(dirname "$config")")"
+            echo "::group::$manual"
+            mkdocs build --strict -f "$config"
+            python tools/pdf/build_pdf.py --manual "$manual" --strict
+            echo "::endgroup::"
+          done
+          ls -l output/*/*.pdf
 
-      - name: Keep the PDF as a downloadable artifact
+      - name: Keep the PDFs as a downloadable artifact
         uses: actions/upload-artifact@v4
         with:
-          name: F4F4-handbook-pdf
-          path: dist/F4F4-handbook.pdf
+          name: handbook-pdfs
+          path: output/*/*.pdf
           if-no-files-found: error
 
-      - name: Publish the website and the PDF
+      - name: Publish the websites and the PDFs
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          # Files in src/ that are not Markdown are copied into the website as they are.
-          # This copy exists only inside this run; nothing is committed to main.
-          cp dist/F4F4-handbook.pdf src/F4F4-handbook.pdf
-          mkdocs gh-deploy --force
+          # Landing page + one folder per manual (website and PDF). Nothing is committed to main.
+          python tools/publish_site.py "$RUNNER_TEMP/publish"
+          # ghp-import comes with MkDocs (it is what `mkdocs gh-deploy` uses): it adds a new
+          # commit on top of the gh-pages branch and pushes it.
+          ghp-import --no-jekyll --push --force \
+            --message "Deploy ${GITHUB_SHA::7} from main" \
+            --branch gh-pages "$RUNNER_TEMP/publish"
 
-      - name: Attach the PDF to a release
+      - name: Attach the PDFs to a release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${GITHUB_REF_NAME}"
-          cp dist/F4F4-handbook.pdf "dist/F4F4-handbook-${TAG}.pdf"
+          mkdir -p dist
+          for pdf in output/*/*.pdf; do
+            name="$(basename "$pdf" .pdf)"
+            cp "$pdf" "dist/${name}-${TAG}.pdf"
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "dist/F4F4-handbook-${TAG}.pdf" --clobber
+            gh release upload "$TAG" dist/*.pdf --clobber
           else
-            gh release create "$TAG" "dist/F4F4-handbook-${TAG}.pdf" \
-              --title "F4F-4 Wildcat Pilot's Handbook ${TAG}" --generate-notes
+            gh release create "$TAG" dist/*.pdf --title "Pilot's Handbooks ${TAG}" --generate-notes
           fi

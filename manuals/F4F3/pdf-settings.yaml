@@ -1,0 +1,9 @@
+# PDF settings for this manual only.
+#
+# Leave this file empty to use the shared settings in tools/pdf/settings.yaml.
+# Copy a line from there and change it here to override it for this manual, e.g.:
+#
+#   title: "F4F-3 Wildcat Pilot's Handbook (draft)"
+#   accent_color: 5A1F1F
+#   cover:
+#     show_revision: false

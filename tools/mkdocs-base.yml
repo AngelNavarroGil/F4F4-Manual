@@ -1,0 +1,36 @@
+# Settings shared by every manual (theme, plugins, Markdown extensions).
+#
+# Each manual's own mkdocs.yml (manuals/<AIRCRAFT>/mkdocs.yml) starts with
+#     INHERIT: ../../tools/mkdocs-base.yml
+# and adds what is specific to it: site_name, folders and nav.
+# A setting written in a manual's mkdocs.yml overrides the one here.
+#
+# Note: MkDocs reads relative paths in this file (custom_dir below) as relative to the
+# manual's mkdocs.yml, not to this file. That works because every manual sits at the
+# same depth: manuals/<AIRCRAFT>/mkdocs.yml.
+
+plugins:
+    - search
+    - print-site:
+        print_page_title: 'Handbook'
+        enumerate_headings: false
+        toc_depth: 1
+
+theme:
+  name: readthedocs
+  custom_dir: '../../tools/theme/'
+  features:
+    - navigation.instant
+
+markdown_extensions:
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences
+  - admonition
+  - attr_list
+
+use_directory_urls: false

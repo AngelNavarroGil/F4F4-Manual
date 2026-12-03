@@ -1,20 +1,23 @@
 #!/usr/bin/env python3
-"""Build the handbook PDF from the Markdown sources with pandoc.
+"""Build a manual's PDF from its Markdown sources with pandoc.
 
-Reads the page order and chapter groups from mkdocs.yml, combines the pages into one
-temporary Markdown document (the files in src/ are never modified), and runs pandoc.
+Each manual is a folder manuals/<AIRCRAFT>/ with a mkdocs.yml and a content/ folder.
+Reads the page order and chapter groups from that mkdocs.yml, combines the pages into one
+temporary Markdown document (the source files are never modified), and runs pandoc.
+The PDF is written to output/<AIRCRAFT>/.
 
-Options live in pdf/settings.yaml; command-line options override that file.
+Options live in tools/pdf/settings.yaml (shared by all manuals) and, optionally, in
+manuals/<AIRCRAFT>/pdf-settings.yaml (only for that manual). Command-line options
+override both.
 
 Usage (from anywhere):
-    python pdf/build_pdf.py
-    python pdf/build_pdf.py --strict         # fail instead of just warning
-    python pdf/build_pdf.py --engine typst
-    python pdf/build_pdf.py --keep-md        # also save pdf/build/combined.md for debugging
+    python tools/pdf/build_pdf.py --manual F4F4
+    python tools/pdf/build_pdf.py --manual F4F4 --strict    # fail instead of just warning
+    python tools/pdf/build_pdf.py --manual F4F4 --keep-md   # also save the combined Markdown
 
 Needs: Python 3 + PyYAML (installed with MkDocs), pandoc, and a PDF engine (xelatex from
 MiKTeX/TeX Live, or typst). Optional: Pillow (pip install pillow) to shrink heavy images.
-See pdf/README.md.
+See tools/pdf/README.md.
 """
 import argparse
 import datetime
@@ -33,8 +36,11 @@ try:  # optional: only used to shrink very large images
 except ImportError:  # pragma: no cover
     Image = None
 
-HERE = Path(__file__).resolve().parent
-ROOT = HERE.parent
+HERE = Path(__file__).resolve().parent      # tools/pdf
+ROOT = HERE.parent.parent                    # repository root
+MANUALS = ROOT / "manuals"
+OUTPUT = ROOT / "output"
+MANUAL_SETTINGS = "pdf-settings.yaml"        # optional, inside manuals/<AIRCRAFT>/
 
 HEADING_RE = re.compile(r"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
@@ -48,10 +54,11 @@ AUTHORS_RE = re.compile(r"\*\*Manual Written By:?\*\*:?\s*(.+)", re.IGNORECASE)
 
 ENGINES = ("auto", "xelatex", "lualatex", "typst")
 
-# Built-in defaults; pdf/settings.yaml overrides them and the command line overrides both.
+# Built-in defaults; tools/pdf/settings.yaml overrides them, then manuals/<AIRCRAFT>/pdf-settings.yaml,
+# and the command line overrides all of them.
 DEFAULTS = {
     "title": None,
-    "output": "F4F4-handbook.pdf",
+    "output": "auto",
     "authors": "auto",
     "cover": {"image": "auto", "style": "banner", "show_revision": True},
     "engine": "auto",
@@ -492,7 +499,7 @@ class Builder:
 
 
 # --------------------------------------------------------------------- misc
-def git_revision():
+def git_revision(manual_dir):
     git = shutil.which("git")
     if not git:
         return ""
@@ -502,7 +509,10 @@ def git_revision():
         rev = run("rev-parse", "--short", "HEAD").stdout.strip()
         if not rev:
             return ""
-        dirty = run("status", "--porcelain", "--", "src", "mkdocs.yml", "pdf/header.tex").stdout.strip()
+        # what changes the PDF: the manual's own files and the shared PDF look and settings
+        paths = [manual_dir.relative_to(ROOT).as_posix(), "tools/pdf/header.tex",
+                 "tools/pdf/tables.lua", "tools/pdf/settings.yaml"]
+        dirty = run("status", "--porcelain", "--", *paths).stdout.strip()
         return rev + (" (uncommitted changes)" if dirty else "")
     except OSError:
         return ""
@@ -517,18 +527,83 @@ def find_engine(requested):
     return None
 
 
+def available_manuals():
+    if not MANUALS.is_dir():
+        return []
+    return sorted(d.name for d in MANUALS.iterdir() if (d / "mkdocs.yml").is_file())
+
+
+def pick_manual(requested):
+    """Folder name of the manual to build (case-insensitive match), or exit with the list."""
+    names = available_manuals()
+    if not names:
+        sys.exit("ERROR: no manuals found. Expected folders like manuals/F4F4/ with a mkdocs.yml inside.")
+    if not requested:
+        if len(names) == 1:
+            return names[0]
+        sys.exit("ERROR: say which manual to build with --manual (available: %s)." % ", ".join(names))
+    for name in names:
+        if name.lower() == requested.lower():
+            return name
+    sys.exit("ERROR: no manual called '%s' (available: %s)." % (requested, ", ".join(names)))
+
+
+def load_yaml_dict(path, what):
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    except yaml.YAMLError as exc:
+        sys.exit("ERROR: cannot read %s: %s" % (path, exc))
+    if not isinstance(data, dict):
+        sys.exit("ERROR: %s must contain lines like %s." % (path, what))
+    return data
+
+
+def overlay(base, extra):
+    """base with extra's values on top (nested sections merged key by key)."""
+    out = dict(base)
+    for key, value in extra.items():
+        if isinstance(value, dict) and isinstance(out.get(key), dict):
+            out[key] = overlay(out[key], value)
+        else:
+            out[key] = value
+    return out
+
+
+def load_mkdocs_config(path):
+    """A manual's mkdocs.yml, with the file named by INHERIT (if any) underneath it."""
+    class Loader(yaml.SafeLoader):  # accept MkDocs' !ENV and python tags without failing
+        pass
+    Loader.add_multi_constructor("", lambda loader, suffix, node: None)
+    config = yaml.load(path.read_text(encoding="utf-8"), Loader=Loader) or {}
+    parent = config.pop("INHERIT", None)
+    if parent:
+        parent_path = (path.parent / parent).resolve()
+        if parent_path.is_file():
+            config = overlay(load_mkdocs_config(parent_path), config)
+    return config
+
+
 def main():
     ap = argparse.ArgumentParser(
-        description="Build the handbook PDF with pandoc. Defaults come from pdf/settings.yaml; "
-                    "the options below override that file.")
-    ap.add_argument("--settings", default=str(HERE / "settings.yaml"), help="settings file (default: pdf/settings.yaml)")
+        description="Build a manual's PDF with pandoc. Defaults come from tools/pdf/settings.yaml and "
+                    "manuals/<AIRCRAFT>/pdf-settings.yaml; the options below override them.")
+    ap.add_argument("--manual", default=None,
+                    help="which manual to build: a folder name in manuals/, e.g. F4F4 "
+                         "(may be left out when there is only one manual)")
+    ap.add_argument("--settings", default=str(HERE / "settings.yaml"),
+                    help="shared settings file (default: tools/pdf/settings.yaml)")
     ap.add_argument("--engine", default=None, choices=list(ENGINES), help="PDF engine")
     ap.add_argument("--output", default=None, help="output PDF file")
     ap.add_argument("--paper", default=None, choices=["a4", "letter"], help="paper size")
     ap.add_argument("--strict", action="store_true", help="exit with an error if there are any warnings")
     ap.add_argument("--no-optimize-images", action="store_true", help="use images exactly as they are")
-    ap.add_argument("--keep-md", action="store_true", help="save the combined Markdown to pdf/build/combined.md")
+    ap.add_argument("--keep-md", action="store_true",
+                    help="also save the combined Markdown as output/<AIRCRAFT>/combined.md")
     args = ap.parse_args()
+
+    manual = pick_manual(args.manual)
+    manual_dir = MANUALS / manual
+    out_dir = OUTPUT / manual
 
     if not shutil.which("pandoc"):
         sys.exit("ERROR: pandoc was not found on PATH. Install it from https://pandoc.org/installing.html")
@@ -538,16 +613,14 @@ def main():
     settings_path = Path(args.settings)
     user = {}
     if settings_path.is_file():
-        try:
-            user = yaml.safe_load(settings_path.read_text(encoding="utf-8")) or {}
-        except yaml.YAMLError as exc:
-            sys.exit("ERROR: cannot read %s: %s" % (settings_path, exc))
-        if not isinstance(user, dict):
-            sys.exit("ERROR: %s must contain lines like 'paper: a4'." % settings_path)
+        user = load_yaml_dict(settings_path, "'paper: a4'")
     elif args.settings != str(HERE / "settings.yaml"):
         sys.exit("ERROR: settings file not found: %s" % settings_path)
     else:
-        notes.append("pdf/settings.yaml not found; using the built-in defaults")
+        notes.append("tools/pdf/settings.yaml not found; using the built-in defaults")
+    manual_settings = manual_dir / MANUAL_SETTINGS
+    if manual_settings.is_file():
+        user = overlay(user, load_yaml_dict(manual_settings, "'paper: a4'"))
     S = merge_settings(DEFAULTS, user, warnings)
     validate_settings(S, warnings)
     if args.engine:
@@ -560,27 +633,33 @@ def main():
 
     engine = find_engine(S["engine"])
     if not engine:
-        sys.exit("ERROR: no PDF engine found (%s). Install MiKTeX (xelatex) or typst - see pdf/README.md." % S["engine"])
+        sys.exit("ERROR: no PDF engine found (%s). Install MiKTeX (xelatex) or typst - see tools/pdf/README.md." % S["engine"])
 
-    config = yaml.safe_load((ROOT / "mkdocs.yml").read_text(encoding="utf-8"))
-    docs_dir = ROOT / config.get("docs_dir", "docs")
+    config = load_mkdocs_config(manual_dir / "mkdocs.yml")
+    docs_dir = (manual_dir / config.get("docs_dir", "docs")).resolve()
+    if not docs_dir.is_dir():
+        sys.exit("ERROR: the content folder of %s does not exist: %s" % (manual, docs_dir))
+    if "nav" not in config:
+        sys.exit("ERROR: manuals/%s/mkdocs.yml has no nav: list of pages." % manual)
     title = S["title"] or config.get("site_name", "Handbook")
     if args.output:
         output = Path(args.output).resolve()
     else:
-        configured = Path(S["output"])
-        output = (configured if configured.is_absolute() else HERE / configured).resolve()
+        name = S["output"] if S["output"].lower() != "auto" else "%s-handbook.pdf" % manual
+        configured = Path(name)
+        output = (configured if configured.is_absolute() else out_dir / configured).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
+    say("Manual: %s (%s)" % (manual, title))
 
-    build_dir = HERE / "build"
-    work = build_dir / "work"
+    build_dir = out_dir
+    work = build_dir / "pdf-work"
     if work.exists():
         shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     try:
         nodes = prune_missing(parse_nav(config["nav"], notes), docs_dir, warnings)
         if not nodes:
-            sys.exit("ERROR: no pages found in the nav of mkdocs.yml.")
+            sys.exit("ERROR: no pages found in the nav of manuals/%s/mkdocs.yml." % manual)
         if S["images"]["optimize"] and Image is None:
             notes.append("Pillow is not installed, so large images are used as they are "
                          "(the PDF will be bigger). Install it with: pip install pillow")
@@ -593,7 +672,7 @@ def main():
             if (docs_dir / rel).is_file():
                 builder.cover_image = builder.prepare_image(rel)
             else:
-                warnings.append("settings.yaml: cover image not found in src/: %s" % rel)
+                warnings.append("settings: cover image not found in the content folder: %s" % rel)
 
         md_path = work / "combined.md"
         md_path.write_text(combined, encoding="utf-8")
@@ -608,7 +687,7 @@ def main():
             sys.exit("ERROR: %d warning(s) and strict mode is on; no PDF was built." % len(warnings))
 
         authors = builder.authors()
-        revision = git_revision() if S["cover"]["show_revision"] else ""
+        revision = git_revision(manual_dir) if S["cover"]["show_revision"] else ""
         built = datetime.date.today().strftime("%d %B %Y")
         cmd = [
             "pandoc", str(md_path), "-f", "markdown", "-o", str(output),
@@ -677,10 +756,6 @@ def main():
             sys.exit("ERROR: pandoc reported warnings and strict mode is on (the PDF was still written).")
     finally:
         shutil.rmtree(work, ignore_errors=True)
-        try:
-            build_dir.rmdir()  # only succeeds when empty (nothing kept)
-        except OSError:
-            pass
     say("Done: %s" % output)
 
 

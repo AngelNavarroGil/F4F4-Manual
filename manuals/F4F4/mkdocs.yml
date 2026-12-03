@@ -1,0 +1,40 @@
+# F4F4 manual. Shared settings (theme, plugins, Markdown extensions) come from
+# tools/mkdocs-base.yml; this file only holds what is specific to this aircraft.
+INHERIT: ../../tools/mkdocs-base.yml
+
+site_name: F4F-4 Wildcat Pilot's Handbook
+
+docs_dir: content                        # the Markdown pages and images of this manual
+site_dir: ../../output/F4F4/web_version  # where the website is built (not committed)
+
+nav:
+    - 'index.md'
+    - Introduction:
+      - Short History & Description: ./Introduction/history.md
+      - Flight Characteristics: ./Introduction/flight-characteristics.md
+      - Credits: ./Introduction/credits.md
+    - Specifications:
+      - Dimensions and Weight: ./Specifications/dimensions-weight.md
+      - Performance: ./Specifications/performance.md
+      - Operating Limitations and Recommendations: ./Specifications/limitations.md
+      - Armament and Bombs: ./Specifications/armament.md
+      - Engine: ./Specifications/engine.md
+    - Controls and Systems:
+      - Engine Controls: ./Systems/engine-controls.md
+      - Flight Controls: ./Systems/flight-controls.md
+      - Combat Controls: ./Systems/combat-controls.md
+      - Electrical System: ./Systems/electrical.md
+    - Cockpit Overview:
+      - Instrument Panel: ./Cockpit/instrument-panel.md
+      - Left Side Controls: ./Cockpit/left-side.md
+      - Right Side Controls: ./Cockpit/right-side.md
+      - Electrical Distribution Panel: ./Cockpit/electrical-panel.md
+    - Checklists and Procedures:
+      - Overview: ./Procedures/overview.md
+      - Engine Startup: ./Procedures/startup.md
+      - Takeoff: ./Procedures/takeoff.md
+      - Engine Management: ./Procedures/engine-management.md
+      - Landing: ./Procedures/landing.md
+      - Engine Shut-down: ./Procedures/shutdown.md
+      - Carrier Launch: ./Procedures/carrier-launch.md
+      - Carrier Landing: ./Procedures/carrier-landing.md

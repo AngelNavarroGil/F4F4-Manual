@@ -1,12 +1,15 @@
-# Settings for the PDF build (pdf/build_pdf.py).
+# Settings for the PDF build (tools/pdf/build_pdf.py), shared by every manual.
 #
 # Every line below shows the built-in default. Change a value and run the build again.
 # Delete a line (or the whole file) to go back to the default.
-# Command-line options (see pdf/README.md) override this file.
+#
+# To change a setting for one manual only, put just that line in
+# manuals/<AIRCRAFT>/pdf-settings.yaml; it overrides this file for that manual.
+# Command-line options (see tools/pdf/README.md) override both.
 
 # --- Document -------------------------------------------------------------------------
-title: null             # null = use site_name from mkdocs.yml
-output: F4F4-handbook.pdf   # file name; relative paths are relative to the pdf/ folder
+title: null             # null = use site_name from the manual's mkdocs.yml
+output: auto            # auto = <AIRCRAFT>-handbook.pdf; relative paths are relative to output/<AIRCRAFT>/
 authors: auto           # auto = read the "Manual Written By:" line on the Credits page
                         # none = no authors; or write them here, e.g. "A. Name, B. Name"
 
