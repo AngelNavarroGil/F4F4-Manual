@@ -14,7 +14,7 @@ The fuel valve has five positions:
 
 ## Mixture
 
-The F4F-4 mixture control selector has four positions: 
+The F4F-3 mixture control selector has four positions: 
 
 - Full Rich 
 - Automatic Rich 

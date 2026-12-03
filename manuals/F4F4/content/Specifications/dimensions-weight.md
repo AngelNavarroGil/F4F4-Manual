@@ -14,12 +14,13 @@
 | | Normal | Bomber | Overload |
 |---|:---:|:---:|:---:|
 | Gross Weight (lb) | 7426 | 7424 | 7972 |
+| Pilot (lb) | 200 | 200 | 200 |
 | Fuel (lb) | 660 | 660 | 864 |
-| Oil (lb) | 68 | 68 | 83.1 |
-| Armament (lb) | 554.2 | 551.6 | 881.8 |
-| Equipment (lb) | 164.9 | 164.9 | 164.9 |
+| Oil (lb) | 68 | 68 | 83 |
+| Armament (lb) | 554 | 552 | 882 |
+| Equipment (lb) | 165 | 165 | 165 |
 
-- Empty weight: 5778.9 lb
+- Empty weight: 5779 lb
 - Maximum take-off weight: 8761.2 lb
 
 | | Normal | Bomber | Overload |

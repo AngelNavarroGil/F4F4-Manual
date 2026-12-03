@@ -20,9 +20,9 @@ The tail wheel can be locked by means of a lever located forward of the throttle
 
 ## Trim Tabs
 
-- Aileron trim tab on left aileron, controlled by a hand-wheel, adjustable in flight from 20º up and down.
-- Elevator trim tab, controlled by a hand-crank, adjustable in flight from 10.9º up to 5.9º down.
-- Rudder trim tab, controlled by a hand-wheel, adjustable in flight from 22.3º left to 16.5º right.
+- Aileron trim tab on left aileron, controlled by a hand-wheel, adjustable in flight from 20º up and 18º down.
+- Elevator trim tab, controlled by a hand-crank, adjustable in flight from 22º up and down.
+- Rudder trim tab, controlled by a hand-wheel, adjustable in flight from 22.3º left to 16.4º right.
 
 ## Arresting Hook
 

@@ -38,7 +38,7 @@ The figure below shows the variation of brake horsepower with altitude at 2550 R
 - Max power: 1200 BHP
 - Manifold pressure: 46.5 inHg
 - Max cylinder head temperature: 260 ºC
-- Oil temperature desired: 25ºC minimum
+- Oil temperature desired: 25 ºC minimum
 - WEP specific control: no, achieved at full power
 
 ## Temperature Limits

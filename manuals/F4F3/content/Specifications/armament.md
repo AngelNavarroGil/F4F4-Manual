@@ -2,9 +2,9 @@
 
 ## Armament
 
-- Normal: 4 × 0.50 cal M2 Browning machine guns, 200 rounds/gun
-- Bomber: 2 × 0.50 cal M2 Browning machine guns, 200 rounds/gun
-- Overload: 6 × 0.50 cal M2 Browning machine guns, 240 rounds/gun
+- Normal: 4 × 0.50 cal M2 Browning machine guns, 300 rounds/gun
+- Bomber: 2 × 0.50 cal M2 Browning machine guns, 300 rounds/gun
+- Overload: 6 × 0.50 cal M2 Browning machine guns, 450 rounds/gun
 
 ## Bombs
 

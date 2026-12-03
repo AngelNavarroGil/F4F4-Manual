@@ -2,7 +2,7 @@
 
 ## Dimensions
 
-- Length: 28.87 ft
+- Length: 28.78 ft
 - Wingspan: 38 ft
 - Wing Area: 260 sq ft
 - Airfoil:
@@ -13,15 +13,16 @@
 
 | | Normal | Bomber | Overload |
 |---|:---:|:---:|:---:|
-| Gross Weight (lb) | 7426 | 7424 | 7972 |
-| Fuel (lb) | 660 | 660 | 864 |
-| Oil (lb) | 68 | 68 | 83.1 |
-| Armament (lb) | 554.2 | 551.6 | 881.8 |
-| Equipment (lb) | 164.9 | 164.9 | 164.9 |
+| Gross Weight (lb) | 6958 | 6896 | 7453 |
+| Pilot (lb) | 200 | 200 | 200 |
+| Fuel (lb) | 660 | 660 | 960 |
+| Oil (lb) | 68 | 68 | 83 |
+| Armament (lb) | 634 | 540 | 813 |
+| Equipment (lb) | 160 | 192 | 160 |
 
-- Empty weight: 5778.9 lb
-- Maximum take-off weight: 8761.2 lb
+- Empty weight: 5236 lb
+- Maximum take-off weight: 7453 lb
 
 | | Normal | Bomber | Overload |
 |---|:---:|:---:|:---:|
-| Center of gravity position (%MAC) | 28 | 28.31 | 29.9 |
+| Center of gravity position (%MAC) | 27.5 | 28.7 | 27.1 |
