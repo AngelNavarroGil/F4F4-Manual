@@ -1,4 +1,4 @@
-# F4F-3 Wildcat Pilot's Handbook
+# F4F-3 Pilot's Handbook
 
 ![F4F4 screenshot](./F4Fb.png){ .wide }
 
